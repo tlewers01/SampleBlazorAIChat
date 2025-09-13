@@ -3,6 +3,7 @@ using SampleBlazorAIChat.Data;
 using SampleBlazorAIChat.Services;
 using SampleBlazorAIChat.Services.AI;
 using SampleBlazorAIChat.Services.Interfaces;
+using SampleBlazorAIChat.Services.FileProcessing;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using Serilog;
@@ -43,6 +44,12 @@ try
 
     // Register configuration service (need to implement this)
     builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+
+    // Register file processing services
+    builder.Services.AddScoped<IFileValidationService, FileValidationService>();
+    builder.Services.AddScoped<ITextExtractionService, TextExtractionService>();
+    builder.Services.AddScoped<IFileStorageService, FileStorageService>();
+    builder.Services.AddScoped<IFileProcessingService, FileProcessingService>();
 
     // Add Markdig services for markdown rendering
     builder.Services.AddSingleton<MarkdownPipeline>(provider =>
