@@ -1,130 +1,68 @@
 @page "/chat"
+@page "/chat/{ConversationId:int}"
 @using MudBlazor
+@using SampleBlazorAIChat.Services.Interfaces
+@using SampleBlazorAIChat.Models
+@using SampleBlazorAIChat.Models.Configuration
+@using SampleBlazorAIChat.Components.Chat
+@inject IAIProviderFactory AIProviderFactory
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
-<PageTitle>AI Chat Bot - Chat</PageTitle>
+<PageTitle>AI Chat</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="pa-0">
-    <MudPaper Elevation="1" Class="d-flex flex-column" Style="height: 80vh;">
-        
-        <!-- Chat Header -->
-        <MudAppBar Bottom="false" Fixed="false" Dense="true" Color="Color.Primary">
-            <MudIcon Icon="Icons.Material.Filled.Chat" Class="mr-3" />
-            <MudText Typo="Typo.h6">New Conversation</MudText>
-            <MudSpacer />
-            <MudSelect T="string" @bind-Value="_selectedModel" Label="AI Model" Variant="Variant.Outlined" Dense="true" Class="ma-2" Style="min-width: 200px;">
-                <MudSelectItem Value="@("gpt-3.5-turbo")">GPT-3.5 Turbo</MudSelectItem>
-                <MudSelectItem Value="@("gpt-4")">GPT-4</MudSelectItem>
-                <MudSelectItem Value="@("gemini-pro")">Gemini Pro</MudSelectItem>
-            </MudSelect>
-        </MudAppBar>
-
-        <!-- Chat Messages Area -->
-        <MudContainer Class="flex-grow-1 pa-4" Style="overflow-y: auto; max-height: calc(80vh - 120px);">
-            @if (!_messages.Any())
-            {
-                <MudPaper Elevation="0" Class="d-flex flex-column align-center justify-center" Style="height: 100%;">
-                    <MudIcon Icon="Icons.Material.Filled.ChatBubbleOutline" Size="Size.Large" Style="color: var(--mud-palette-text-disabled); font-size: 4rem;" />
-                    <MudText Typo="Typo.h6" Style="color: var(--mud-palette-text-disabled);" Class="mt-4">
-                        Start a conversation
-                    </MudText>
-                    <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-disabled);">
-                        Type a message below to begin chatting with the AI assistant
-                    </MudText>
-                </MudPaper>
-            }
-            else
-            {
-                @foreach (var message in _messages)
-                {
-                    <div class="@($"d-flex {(message.IsUser ? "justify-end" : "justify-start")} mb-4")">
-                        <MudPaper Elevation="1" Class="@($"pa-3 {(message.IsUser ? "user-message" : "ai-message")}")" Style="max-width: 70%;">
-                            <div class="d-flex align-center mb-2">
-                                <MudIcon Icon="@(message.IsUser ? Icons.Material.Filled.Person : Icons.Material.Filled.SmartToy)" 
-                                         Size="Size.Small" Class="mr-2" />
-                                <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">
-                                    @(message.IsUser ? "You" : _selectedModel)
-                                </MudText>
-                                <MudSpacer />
-                                <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-disabled);">
-                                    @message.Timestamp.ToString("HH:mm")
-                                </MudText>
-                            </div>
-                            <MudText Typo="Typo.body2">
-                                @message.Content
-                            </MudText>
-                        </MudPaper>
-                    </div>
-                }
-            }
-            
-            @if (_isLoading)
-            {
-                <div class="d-flex justify-start mb-4">
-                    <MudPaper Elevation="1" Class="pa-3 ai-message" Style="max-width: 70%;">
-                        <div class="d-flex align-center">
-                            <MudIcon Icon="Icons.Material.Filled.SmartToy" Size="Size.Small" Class="mr-2" />
-                            <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">
-                                @_selectedModel
-                            </MudText>
-                        </div>
-                        <MudProgressLinear Indeterminate="true" Class="mt-2" />
-                        <MudText Typo="Typo.body2" Class="mt-2">
-                            Thinking...
+<div class="chat-layout">
+    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="chat-container">
+        <MudPaper Class="chat-paper" Elevation="2">
+            <!-- Chat Header -->
+            <div class="chat-header">
+                <div class="header-content">
+                    <div class="conversation-info">
+                        <MudIcon Icon="@Icons.Material.Filled.Chat" Class="conversation-icon" />
+                        <MudText Typo="Typo.h6" Class="conversation-title">
+                            AI Chat
                         </MudText>
-                    </MudPaper>
+                        <MudText Typo="Typo.caption" Class="model-info">
+                            @GetModelDisplayText()
+                        </MudText>
+                    </div>
+
+                    <div class="header-actions">
+                        <MudSelect @bind-Value="selectedProvider"
+                                  Label="Provider"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  Class="provider-select">
+                            <MudSelectItem Value="@AIProviders.OpenAI">OpenAI</MudSelectItem>
+                            <MudSelectItem Value="@AIProviders.Gemini">Gemini</MudSelectItem>
+                        </MudSelect>
+
+                        <MudSelect @bind-Value="selectedModel"
+                                  Label="Model"
+                                  Variant="Variant.Outlined"
+                                  Dense="true"
+                                  Class="model-select">
+                            @foreach (var model in GetAvailableModels())
+                            {
+                                <MudSelectItem Value="@model">@model</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
                 </div>
-            }
-        </MudContainer>
-
-        <!-- Message Input Area -->
-        <MudPaper Elevation="2" Class="pa-4">
-            <div class="d-flex align-center gap-3">
-                <MudFileUpload T="IBrowserFile" FilesChanged="@OnFileSelected" Accept=".txt,.pdf,.docx,.md">
-                    <ActivatorContent>
-                        <MudIconButton Icon="Icons.Material.Filled.AttachFile"
-                                       Color="Color.Primary"
-                                       Variant="Variant.Text"
-                                       title="Attach File" />
-                    </ActivatorContent>
-                </MudFileUpload>
-                
-                <MudTextField @bind-Value="_currentMessage" 
-                              Label="Type your message..." 
-                              Variant="Variant.Outlined" 
-                              Lines="1"
-                              MaxLines="4"
-                              FullWidth="true"
-                              OnKeyDown="@OnKeyPress"
-                              Disabled="_isLoading" />
-                
-                <MudButton Variant="Variant.Filled" 
-                           Color="Color.Primary" 
-                           OnClick="@SendMessage"
-                           Disabled="@(string.IsNullOrWhiteSpace(_currentMessage) || _isLoading)"
-                           EndIcon="Icons.Material.Filled.Send">
-                    Send
-                </MudButton>
             </div>
-            
-            @if (_attachedFile != null)
-            {
-                <MudChip T="string" Text="@_attachedFile.Name" 
-                         Icon="Icons.Material.Filled.AttachFile" 
-                         OnClose="@(() => _attachedFile = null)" 
-                         Class="mt-2" />
-            }
-        </MudPaper>
-    </MudPaper>
-</MudContainer>
 
-<style>
-    .user-message {
-        background-color: var(--mud-palette-primary);
-        color: var(--mud-palette-primary-text);
-    }
-    
-    .ai-message {
-        background-color: var(--mud-palette-surface);
-        border: 1px solid var(--mud-palette-divider);
-    }
-</style>
+            <!-- Messages Area -->
+            <div class="messages-area" @ref="messagesContainer">
+                <ChatMessages Messages="@messages" IsLoading="@isLoading" />
+            </div>
+
+            <!-- Chat Input -->
+            <ChatInput @ref="chatInput"
+                     OnSendMessage="SendMessage"
+                     OnAttachFile="HandleFileAttachment"
+                     IsDisabled="@isLoading" />
+        </MudPaper>
+    </MudContainer>
+</div>
+

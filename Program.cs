@@ -6,6 +6,7 @@ using SampleBlazorAIChat.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using Serilog;
+using Markdig;
 
 // Configure Serilog
 Log.Logger = new LoggerConfiguration()
@@ -42,6 +43,14 @@ try
 
     // Register configuration service (need to implement this)
     builder.Services.AddScoped<IConfigurationService, ConfigurationService>();
+
+    // Add Markdig services for markdown rendering
+    builder.Services.AddSingleton<MarkdownPipeline>(provider =>
+    {
+        return new MarkdownPipelineBuilder()
+            .UseAdvancedExtensions()
+            .Build();
+    });
 
     var app = builder.Build();
 

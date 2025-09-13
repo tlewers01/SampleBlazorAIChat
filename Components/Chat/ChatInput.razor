@@ -1,0 +1,121 @@
+@using MudBlazor
+@inject IJSRuntime JSRuntime
+
+<div class="chat-input-container">
+    <MudPaper Class="chat-input-paper" Elevation="1">
+        <div class="input-wrapper">
+            <MudTextField @ref="messageInput"
+                        @bind-Value="messageText"
+                        @onkeypress="HandleKeyPress"
+                        Placeholder="Type your message..."
+                        Variant="Variant.Outlined"
+                        Lines="1"
+                        MaxLines="5"
+                        FullWidth="true"
+                        Disabled="@IsDisabled"
+                        Class="message-input"
+                        Immediate="true" />
+
+            <div class="input-actions">
+                <MudTooltip Text="Attach file">
+                    <MudIconButton Icon="@Icons.Material.Filled.AttachFile"
+                                 Color="Color.Primary"
+                                 Size="Size.Medium"
+                                 Disabled="@IsDisabled"
+                                 OnClick="@(() => OnAttachFile.InvokeAsync())" />
+                </MudTooltip>
+
+                <MudTooltip Text="Send message">
+                    <MudIconButton Icon="@Icons.Material.Filled.Send"
+                                 Color="Color.Primary"
+                                 Size="Size.Medium"
+                                 Disabled="@(IsDisabled || string.IsNullOrWhiteSpace(messageText))"
+                                 OnClick="SendMessage" />
+                </MudTooltip>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(messageText))
+        {
+            <div class="input-footer">
+                <MudText Typo="Typo.caption" Class="character-count">
+                    @messageText.Length characters
+                </MudText>
+                @if (EstimatedTokens > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="token-count">
+                        ~@EstimatedTokens tokens
+                    </MudText>
+                }
+            </div>
+        }
+    </MudPaper>
+</div>
+
+@code {
+    [Parameter] public bool IsDisabled { get; set; }
+    [Parameter] public EventCallback<string> OnSendMessage { get; set; }
+    [Parameter] public EventCallback OnAttachFile { get; set; }
+
+    private MudTextField<string> messageInput = null!;
+    private string messageText = string.Empty;
+
+    private int EstimatedTokens => EstimateTokens(messageText);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await FocusInput();
+        }
+    }
+
+    private async Task HandleKeyPress(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter" && !args.ShiftKey)
+        {
+            await SendMessage();
+        }
+    }
+
+    private async Task SendMessage()
+    {
+        if (IsDisabled || string.IsNullOrWhiteSpace(messageText))
+            return;
+
+        var message = messageText.Trim();
+        messageText = string.Empty;
+
+        await OnSendMessage.InvokeAsync(message);
+        await FocusInput();
+    }
+
+    public async Task ClearInput()
+    {
+        messageText = string.Empty;
+        StateHasChanged();
+        await FocusInput();
+    }
+
+    private async Task FocusInput()
+    {
+        try
+        {
+            await Task.Delay(100); // Small delay to ensure rendering is complete
+            await messageInput.FocusAsync();
+        }
+        catch (Exception)
+        {
+            // Ignore focus errors
+        }
+    }
+
+    private int EstimateTokens(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+
+        // Simple estimation: ~4 characters per token
+        return (int)Math.Ceiling(text.Length / 4.0);
+    }
+}

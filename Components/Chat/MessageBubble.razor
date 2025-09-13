@@ -1,0 +1,92 @@
+@using Markdig
+@using MudBlazor
+@using SampleBlazorAIChat.Models
+@inject MarkdownPipeline MarkdownPipeline
+
+<div class="message-bubble @GetMessageClass()">
+    <div class="message-header">
+        <MudIcon Icon="@GetMessageIcon()" Size="Size.Small" Class="message-icon" />
+        <MudText Typo="Typo.caption" Class="message-role">@GetDisplayRole()</MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.caption" Class="message-timestamp">
+            @Message.CreatedAt.ToString("HH:mm")
+        </MudText>
+    </div>
+
+    <div class="message-content">
+        @if (Message.Role == "assistant")
+        {
+            @((MarkupString)RenderMarkdown(Message.Content))
+        }
+        else
+        {
+            <MudText Typo="Typo.body1">@Message.Content</MudText>
+        }
+    </div>
+
+    @if (Message.Role == "assistant")
+    {
+        <div class="message-actions">
+            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                         Size="Size.Small"
+                         OnClick="@(() => CopyToClipboard(Message.Content))"
+                         Title="Copy message" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Message Message { get; set; } = null!;
+    [Parameter] public EventCallback<string> OnCopyMessage { get; set; }
+
+    private string GetMessageClass()
+    {
+        return Message.Role switch
+        {
+            "user" => "user-message",
+            "assistant" => "assistant-message",
+            "system" => "system-message",
+            _ => "unknown-message"
+        };
+    }
+
+    private string GetMessageIcon()
+    {
+        return Message.Role switch
+        {
+            "user" => Icons.Material.Filled.Person,
+            "assistant" => Icons.Material.Filled.SmartToy,
+            "system" => Icons.Material.Filled.Settings,
+            _ => Icons.Material.Filled.Message
+        };
+    }
+
+    private string GetDisplayRole()
+    {
+        return Message.Role switch
+        {
+            "user" => "You",
+            "assistant" => "AI Assistant",
+            "system" => "System",
+            _ => "Unknown"
+        };
+    }
+
+    private string RenderMarkdown(string content)
+    {
+        try
+        {
+            return Markdown.ToHtml(content, MarkdownPipeline);
+        }
+        catch (Exception)
+        {
+            // Fallback to plain text if markdown parsing fails
+            return System.Net.WebUtility.HtmlEncode(content);
+        }
+    }
+
+    private async Task CopyToClipboard(string text)
+    {
+        await OnCopyMessage.InvokeAsync(text);
+    }
+}
