@@ -1,0 +1,84 @@
+﻿@page "/"
+@using MudBlazor
+
+<PageTitle>AI Chat Bot - Home</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Medium">
+    <MudPaper Elevation="2" Class="pa-8 ma-4">
+        <MudText Typo="Typo.h3" Align="Align.Center" GutterBottom="true">
+            Welcome to AI Chat Bot
+        </MudText>
+        
+        <MudText Typo="Typo.body1" Align="Align.Center" Class="mb-6">
+            Your intelligent assistant powered by OpenAI GPT and Google Gemini
+        </MudText>
+
+        <MudDivider Class="my-6" />
+
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudCard Elevation="1" Class="pa-4 h-100">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">
+                                <MudIcon Icon="Icons.Material.Filled.Chat" Class="mr-2" />
+                                Start Chatting
+                            </MudText>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.body2">
+                            Begin a new conversation with our AI assistant. Ask questions, get help with tasks, or just have a conversation.
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/chat" FullWidth="true">
+                            New Conversation
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudCard Elevation="1" Class="pa-4 h-100">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">
+                                <MudIcon Icon="Icons.Material.Filled.UploadFile" Class="mr-2" />
+                                File Support
+                            </MudText>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.body2">
+                            Upload and discuss documents including PDF, Word, text files, and more with the AI assistant.
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Href="/chat" FullWidth="true">
+                            Upload & Chat
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <MudDivider Class="my-6" />
+
+        <MudText Typo="Typo.h6" Class="mb-4">Features</MudText>
+        <MudList T="string">
+            <MudListItem T="string" Icon="Icons.Material.Filled.SmartToy">
+                Multiple AI models (OpenAI GPT, Google Gemini)
+            </MudListItem>
+            <MudListItem T="string" Icon="Icons.Material.Filled.Description">
+                Document processing and analysis
+            </MudListItem>
+            <MudListItem T="string" Icon="Icons.Material.Filled.History">
+                Conversation history and management
+            </MudListItem>
+            <MudListItem T="string" Icon="Icons.Material.Filled.Search">
+                Search through past conversations
+            </MudListItem>
+        </MudList>
+    </MudPaper>
+</MudContainer>

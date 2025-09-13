@@ -1,0 +1,17 @@
+﻿@using MudBlazor
+
+<MudNavMenu>
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="Icons.Material.Filled.Home">
+        Home
+    </MudNavLink>
+    <MudNavGroup title="Conversations" Icon="Icons.Material.Filled.Chat" Expanded="true">
+        <MudNavLink Href="/chat" Icon="Icons.Material.Filled.ChatBubble">
+            New Chat
+        </MudNavLink>
+        @* TODO: Add dynamic conversation list here *@
+    </MudNavGroup>
+    <MudNavLink Href="/settings" Icon="Icons.Material.Filled.Settings">
+        Settings
+    </MudNavLink>
+</MudNavMenu>
+
