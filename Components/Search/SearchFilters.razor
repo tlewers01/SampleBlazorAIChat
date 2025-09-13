@@ -1,0 +1,134 @@
+@using SampleBlazorAIChat.Models.Search
+@using MudBlazor
+
+<MudExpansionPanels Elevation="2">
+    <MudExpansionPanel Header="Advanced Search Filters" Icon="@Icons.Material.Filled.FilterList">
+        <div class="search-filters">
+            <MudGrid>
+                <!-- Text Search -->
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="SearchQuery.SearchTerm"
+                                Label="Search text"
+                                Placeholder="Search in titles, messages, and files"
+                                Adornment="Adornment.Start"
+                                AdornmentIcon="@Icons.Material.Filled.Search"
+                                Immediate="true"
+                                DebounceInterval="300"
+                                OnDebounceIntervalElapsed="OnSearchChanged" />
+                </MudItem>
+
+                <!-- Model Filter -->
+                <MudItem xs="12" md="6">
+                    <MudSelect @bind-Value="SearchQuery.ModelFilter"
+                             Label="AI Model"
+                             Clearable="true"
+                             Placeholder="Filter by AI model">
+                        <MudSelectItem Value="@("")">All Models</MudSelectItem>
+                        <MudSelectItem Value="@("gpt-3.5-turbo")">GPT-3.5 Turbo</MudSelectItem>
+                        <MudSelectItem Value="@("gpt-4")">GPT-4</MudSelectItem>
+                        <MudSelectItem Value="@("gpt-4-turbo")">GPT-4 Turbo</MudSelectItem>
+                        <MudSelectItem Value="@("gemini-pro")">Gemini Pro</MudSelectItem>
+                        <MudSelectItem Value="@("gemini-1.5-pro")">Gemini 1.5 Pro</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+
+                <!-- Date Range -->
+                <MudItem xs="12" md="6">
+                    <MudDatePicker @bind-Date="SearchQuery.StartDate"
+                                 @bind-Date:after="OnSearchChanged"
+                                 Label="From date"
+                                 Clearable="true" />
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudDatePicker @bind-Date="SearchQuery.EndDate"
+                                 @bind-Date:after="OnSearchChanged"
+                                 Label="To date"
+                                 Clearable="true" />
+                </MudItem>
+
+                <!-- Checkboxes -->
+                <MudItem xs="12">
+                    <div class="filter-checkboxes d-flex gap-4">
+                        <MudCheckBox T="bool?" @bind-Checked="hasFilesFilter"
+                                   @bind-Checked:after="@(() => { SearchQuery.HasFiles = hasFilesFilter; OnSearchChanged(); })"
+                                   Label="Has file attachments" />
+
+                        <MudCheckBox T="bool?" @bind-Checked="favoriteFilter"
+                                   @bind-Checked:after="@(() => { SearchQuery.IsFavorite = favoriteFilter; OnSearchChanged(); })"
+                                   Label="Favorite conversations" />
+
+                        <MudCheckBox T="bool?" @bind-Checked="archivedFilter"
+                                   @bind-Checked:after="@(() => { SearchQuery.IsArchived = archivedFilter; OnSearchChanged(); })"
+                                   Label="Archived conversations" />
+                    </div>
+                </MudItem>
+
+                <!-- Sort Options -->
+                <MudItem xs="12" md="6">
+                    <MudSelect T="SearchSortOrder" @bind-Value="SearchQuery.SortOrder"
+                             @bind-Value:after="OnSearchChanged"
+                             Label="Sort by">
+                        <MudSelectItem Value="SearchSortOrder.UpdatedDescending">Most Recently Updated</MudSelectItem>
+                        <MudSelectItem Value="SearchSortOrder.UpdatedAscending">Least Recently Updated</MudSelectItem>
+                        <MudSelectItem Value="SearchSortOrder.CreatedDescending">Newest First</MudSelectItem>
+                        <MudSelectItem Value="SearchSortOrder.CreatedAscending">Oldest First</MudSelectItem>
+                        <MudSelectItem Value="SearchSortOrder.TitleAscending">Title A-Z</MudSelectItem>
+                        <MudSelectItem Value="SearchSortOrder.TitleDescending">Title Z-A</MudSelectItem>
+                        <MudSelectItem Value="SearchSortOrder.Relevance">Most Relevant</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+
+                <!-- Action Buttons -->
+                <MudItem xs="12" md="6" Class="d-flex align-end">
+                    <MudButton Variant="Variant.Outlined"
+                             Color="Color.Secondary"
+                             StartIcon="@Icons.Material.Filled.Clear"
+                             OnClick="ClearFilters">
+                        Clear Filters
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </div>
+    </MudExpansionPanel>
+</MudExpansionPanels>
+
+@code {
+    [Parameter] public SearchQuery SearchQuery { get; set; } = new();
+    [Parameter] public EventCallback OnFiltersChanged { get; set; }
+
+    private bool? hasFilesFilter;
+    private bool? favoriteFilter;
+    private bool? archivedFilter;
+
+    protected override void OnInitialized()
+    {
+        hasFilesFilter = SearchQuery.HasFiles;
+        favoriteFilter = SearchQuery.IsFavorite;
+        archivedFilter = SearchQuery.IsArchived;
+    }
+
+    private async Task OnSearchChanged()
+    {
+        await OnFiltersChanged.InvokeAsync();
+    }
+
+    private async Task ClearFilters()
+    {
+        SearchQuery.SearchTerm = null;
+        SearchQuery.StartDate = null;
+        SearchQuery.EndDate = null;
+        SearchQuery.ModelFilter = null;
+        SearchQuery.HasFiles = null;
+        SearchQuery.IsFavorite = null;
+        SearchQuery.IsArchived = null;
+        SearchQuery.SortOrder = SearchSortOrder.UpdatedDescending;
+
+        hasFilesFilter = null;
+        favoriteFilter = null;
+        archivedFilter = null;
+
+        await OnFiltersChanged.InvokeAsync();
+        StateHasChanged();
+    }
+}

@@ -51,6 +51,12 @@ try
     builder.Services.AddScoped<IFileStorageService, FileStorageService>();
     builder.Services.AddScoped<IFileProcessingService, FileProcessingService>();
 
+    // Register conversation management services
+    builder.Services.AddScoped<IConversationSearchService, ConversationSearchService>();
+    builder.Services.AddScoped<IConversationManagementService, ConversationManagementService>();
+    builder.Services.AddScoped<IConversationExportService, ConversationExportService>();
+    builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+
     // Add Markdig services for markdown rendering
     builder.Services.AddSingleton<MarkdownPipeline>(provider =>
     {

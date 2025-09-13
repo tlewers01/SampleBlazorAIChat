@@ -1,0 +1,240 @@
+@page "/search"
+@using SampleBlazorAIChat.Models.Search
+@using SampleBlazorAIChat.Services.Interfaces
+@using SampleBlazorAIChat.Components.Search
+@using MudBlazor
+@inject IConversationSearchService SearchService
+@inject IConversationManagementService ManagementService
+@inject IConversationExportService ExportService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IJSRuntime JSRuntime
+@inject IDialogService DialogService
+
+<PageTitle>Search Conversations</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="search-page">
+    <div class="d-flex justify-space-between align-center mb-4">
+        <MudText Typo="Typo.h4">Search Conversations</MudText>
+        <MudButton Variant="Variant.Outlined"
+                 Color="Color.Primary"
+                 StartIcon="@Icons.Material.Filled.Analytics"
+                 OnClick="ShowAnalytics">
+            View Analytics
+        </MudButton>
+    </div>
+
+    <!-- Search Filters -->
+    <SearchFilters SearchQuery="searchQuery" OnFiltersChanged="PerformSearch" />
+
+    <!-- Loading State -->
+    @if (isLoading)
+    {
+        <div class="text-center py-8">
+            <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Class="mt-2">Searching conversations...</MudText>
+        </div>
+    }
+
+    <!-- Search Results -->
+    @if (!isLoading && searchResult != null)
+    {
+        <div class="mt-4">
+            <SearchResults SearchResult="searchResult"
+                         OnConversationSelected="OpenConversation"
+                         OnToggleFavorite="ToggleFavorite"
+                         OnToggleArchive="ToggleArchive"
+                         OnExportConversation="ExportConversation"
+                         OnPageChanged="ChangePage" />
+        </div>
+    }
+
+    <!-- Initial State -->
+    @if (!isLoading && searchResult == null && !hasSearched)
+    {
+        <div class="empty-state text-center py-8">
+            <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Large" Class="mb-4 text-muted" />
+            <MudText Typo="Typo.h5" Class="mb-2">Search Your Conversations</MudText>
+            <MudText Typo="Typo.body1" Class="text-muted">
+                Use the filters above to find specific conversations, messages, or files.
+            </MudText>
+        </div>
+    }
+</MudContainer>
+
+@code {
+    private SearchQuery searchQuery = new();
+    private SearchResult? searchResult;
+    private bool isLoading = false;
+    private bool hasSearched = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Check if there are any query parameters from URL
+        var uri = new Uri(Navigation.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+
+        if (!string.IsNullOrEmpty(query["q"]))
+        {
+            searchQuery.SearchTerm = query["q"];
+            await PerformSearch();
+        }
+    }
+
+    private async Task PerformSearch()
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery.SearchTerm) &&
+            searchQuery.StartDate == null &&
+            searchQuery.EndDate == null &&
+            string.IsNullOrEmpty(searchQuery.ModelFilter) &&
+            searchQuery.HasFiles == null &&
+            searchQuery.IsFavorite == null &&
+            searchQuery.IsArchived == null)
+        {
+            // Reset to initial state if no filters are applied
+            searchResult = null;
+            hasSearched = false;
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+            hasSearched = true;
+            StateHasChanged();
+
+            searchResult = await SearchService.SearchConversationsAsync(searchQuery);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Search failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ChangePage(int pageNumber)
+    {
+        searchQuery.PageNumber = pageNumber;
+        await PerformSearch();
+    }
+
+    private void OpenConversation(int conversationId)
+    {
+        Navigation.NavigateTo($"/chat/{conversationId}");
+    }
+
+    private async Task ToggleFavorite(int conversationId)
+    {
+        try
+        {
+            var success = await ManagementService.ToggleFavoriteAsync(conversationId);
+            if (success)
+            {
+                Snackbar.Add("Favorite status updated", Severity.Success);
+                await PerformSearch(); // Refresh results
+            }
+            else
+            {
+                Snackbar.Add("Failed to update favorite status", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating favorite status: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ToggleArchive(int conversationId)
+    {
+        try
+        {
+            // Find the conversation in current results to determine current state
+            var conversation = searchResult?.Conversations
+                .FirstOrDefault(c => c.Conversation.Id == conversationId)?.Conversation;
+
+            if (conversation == null) return;
+
+            bool success;
+            if (conversation.IsArchived)
+            {
+                success = await ManagementService.UnarchiveConversationAsync(conversationId);
+                if (success) Snackbar.Add("Conversation unarchived", Severity.Success);
+            }
+            else
+            {
+                success = await ManagementService.ArchiveConversationAsync(conversationId);
+                if (success) Snackbar.Add("Conversation archived", Severity.Success);
+            }
+
+            if (success)
+            {
+                await PerformSearch(); // Refresh results
+            }
+            else
+            {
+                Snackbar.Add("Failed to update archive status", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating archive status: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ExportConversation(int conversationId)
+    {
+        try
+        {
+            // Show export format selection dialog
+            var parameters = new DialogParameters();
+            parameters.Add("ConversationId", conversationId);
+
+            var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+            var dialog = await DialogService.ShowAsync<ExportDialog>("Export Conversation", parameters, options);
+            var result = await dialog.Result;
+
+            if (!result.Canceled && result.Data is ExportFormat format)
+            {
+                await DownloadExport(conversationId, format);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DownloadExport(int conversationId, ExportFormat format)
+    {
+        try
+        {
+            byte[] exportData = format switch
+            {
+                ExportFormat.Json => await ExportService.ExportConversationAsJsonAsync(conversationId),
+                ExportFormat.Text => await ExportService.ExportConversationAsTextAsync(conversationId),
+                ExportFormat.Markdown => await ExportService.ExportConversationAsMarkdownAsync(conversationId),
+                _ => throw new ArgumentException($"Unsupported export format: {format}")
+            };
+
+            var fileName = await ExportService.GetExportFileName(conversationId, format);
+
+            // Download the file using JavaScript
+            await JSRuntime.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(exportData));
+
+            Snackbar.Add("Conversation exported successfully", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void ShowAnalytics()
+    {
+        Navigation.NavigateTo("/analytics");
+    }
+}

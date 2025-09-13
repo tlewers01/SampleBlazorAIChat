@@ -1,0 +1,78 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.h6" Class="mb-4">Rename Conversation</MudText>
+
+        <MudTextField @bind-Value="newTitle"
+                      Label="Conversation Title"
+                      Placeholder="Enter new title"
+                      Variant="Variant.Outlined"
+                      FullWidth="true"
+                      MaxLength="200"
+                      Counter="200"
+                      Immediate="true"
+                      Required="true"
+                      RequiredError="Title is required"
+                      OnKeyPress="OnKeyPress"
+                      @ref="titleField" />
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="Rename"
+                   Disabled="@(string.IsNullOrWhiteSpace(newTitle) || newTitle.Length > 200)">
+            Rename
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public string CurrentTitle { get; set; } = string.Empty;
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback<string> OnRename { get; set; }
+
+    private string newTitle = string.Empty;
+    private MudTextField<string> titleField = null!;
+
+    protected override void OnInitialized()
+    {
+        newTitle = CurrentTitle;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && titleField != null)
+        {
+            await titleField.FocusAsync();
+            await titleField.SelectAsync();
+        }
+    }
+
+    private async Task OnKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newTitle) && newTitle.Length <= 200)
+        {
+            await Rename();
+        }
+        else if (e.Key == "Escape")
+        {
+            await Cancel();
+        }
+    }
+
+    private async Task Cancel()
+    {
+        await OnCancel.InvokeAsync();
+    }
+
+    private async Task Rename()
+    {
+        if (!string.IsNullOrWhiteSpace(newTitle) && newTitle.Length <= 200)
+        {
+            await OnRename.InvokeAsync(newTitle.Trim());
+        }
+    }
+}

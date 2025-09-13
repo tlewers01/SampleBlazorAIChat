@@ -1,0 +1,64 @@
+@using SampleBlazorAIChat.Services.Interfaces
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.h6" Class="mb-4">Choose Export Format</MudText>
+
+        <MudRadioGroup @bind-SelectedOption="selectedFormat" T="ExportFormat">
+            <MudRadio T="ExportFormat" Option="ExportFormat.Markdown" Color="Color.Primary">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.Description" Class="mr-2" />
+                    <div>
+                        <MudText Typo="Typo.subtitle1">Markdown (.md)</MudText>
+                        <MudText Typo="Typo.body2" Class="text-muted">
+                            Formatted text with syntax highlighting
+                        </MudText>
+                    </div>
+                </div>
+            </MudRadio>
+
+            <MudRadio T="ExportFormat" Option="ExportFormat.Text" Color="Color.Primary">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.TextFields" Class="mr-2" />
+                    <div>
+                        <MudText Typo="Typo.subtitle1">Plain Text (.txt)</MudText>
+                        <MudText Typo="Typo.body2" Class="text-muted">
+                            Simple text format for basic viewing
+                        </MudText>
+                    </div>
+                </div>
+            </MudRadio>
+
+            <MudRadio T="ExportFormat" Option="ExportFormat.Json" Color="Color.Primary">
+                <div class="d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.DataObject" Class="mr-2" />
+                    <div>
+                        <MudText Typo="Typo.subtitle1">JSON (.json)</MudText>
+                        <MudText Typo="Typo.body2" Class="text-muted">
+                            Structured data format for processing
+                        </MudText>
+                    </div>
+                </div>
+            </MudRadio>
+        </MudRadioGroup>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="() => OnCancel.InvokeAsync()">Cancel</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="() => OnExport.InvokeAsync(selectedFormat ?? ExportFormat.Markdown)"
+                   Disabled="@(selectedFormat == null)">
+            Export
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public int ConversationId { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback<ExportFormat> OnExport { get; set; }
+
+    private ExportFormat? selectedFormat = ExportFormat.Markdown;
+}

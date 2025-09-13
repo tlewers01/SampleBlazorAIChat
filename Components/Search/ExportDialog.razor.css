@@ -1,0 +1,26 @@
+::deep .mud-radio {
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+    border-radius: 8px;
+    transition: background-color 0.2s ease;
+}
+
+::deep .mud-radio:hover {
+    background-color: var(--mud-palette-action-hover);
+}
+
+::deep .mud-radio.mud-checked {
+    background-color: var(--mud-palette-primary-lighten);
+}
+
+.text-muted {
+    color: var(--mud-palette-text-secondary) !important;
+}
+
+::deep .mud-dialog-content {
+    padding-bottom: 0;
+}
+
+::deep .mud-dialog-actions {
+    padding-top: 1rem;
+}

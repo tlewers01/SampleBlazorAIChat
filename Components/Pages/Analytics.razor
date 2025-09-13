@@ -1,0 +1,365 @@
+@page "/analytics"
+@using SampleBlazorAIChat.Services.Interfaces
+@using SampleBlazorAIChat.Models.Analytics
+@using MudBlazor
+@inject IAnalyticsService AnalyticsService
+@inject ISnackbar Snackbar
+
+<PageTitle>Conversation Analytics</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="analytics-page">
+    <div class="d-flex justify-space-between align-center mb-6">
+        <MudText Typo="Typo.h4">Conversation Analytics</MudText>
+        <MudButton Variant="Variant.Outlined"
+                 Color="Color.Primary"
+                 StartIcon="@Icons.Material.Filled.Refresh"
+                 OnClick="RefreshData">
+            Refresh Data
+        </MudButton>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-8">
+            <MudProgressCircular Indeterminate="true" Size="Size.Large" />
+            <MudText Typo="Typo.body1" Class="mt-2">Loading analytics...</MudText>
+        </div>
+    }
+    else if (analytics != null)
+    {
+        <!-- Overview Cards -->
+        <MudGrid Spacing="3" Class="mb-6">
+            <MudItem xs="12" sm="6" lg="3">
+                <MudCard Elevation="2" Class="analytics-card">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-center">
+                            <div>
+                                <MudText Typo="Typo.body2" Class="text-muted">Total Conversations</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Primary">@analytics.TotalConversations</MudText>
+                            </div>
+                            <MudIcon Icon="@Icons.Material.Filled.Chat" Size="Size.Large" Color="Color.Primary" />
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
+                <MudCard Elevation="2" Class="analytics-card">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-center">
+                            <div>
+                                <MudText Typo="Typo.body2" Class="text-muted">Total Messages</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Secondary">@analytics.TotalMessages</MudText>
+                            </div>
+                            <MudIcon Icon="@Icons.Material.Filled.Message" Size="Size.Large" Color="Color.Secondary" />
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
+                <MudCard Elevation="2" Class="analytics-card">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-center">
+                            <div>
+                                <MudText Typo="Typo.body2" Class="text-muted">Total Tokens</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Success">@analytics.TotalTokens.ToString("N0")</MudText>
+                            </div>
+                            <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Large" Color="Color.Success" />
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" lg="3">
+                <MudCard Elevation="2" Class="analytics-card">
+                    <MudCardContent>
+                        <div class="d-flex justify-space-between align-center">
+                            <div>
+                                <MudText Typo="Typo.body2" Class="text-muted">Files Uploaded</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Warning">@analytics.TotalFiles</MudText>
+                            </div>
+                            <MudIcon Icon="@Icons.Material.Filled.Attachment" Size="Size.Large" Color="Color.Warning" />
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Charts Section -->
+        <MudGrid Spacing="3" Class="mb-6">
+            <!-- Conversations Timeline -->
+            <MudItem xs="12" lg="8">
+                <MudCard Elevation="2">
+                    <MudCardHeader>
+                        <MudText Typo="Typo.h6">Conversations Over Time</MudText>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <div class="chart-container">
+                            @if (analytics.ConversationsTimeline?.Any() == true)
+                            {
+                                <MudChart ChartType="ChartType.Line"
+                                        ChartSeries="@conversationChartSeries"
+                                        XAxisLabels="@conversationChartLabels"
+                                        Width="100%"
+                                        Height="300px"
+                                        ChartOptions="@chartOptions" />
+                            }
+                            else
+                            {
+                                <div class="text-center py-4">
+                                    <MudText Typo="Typo.body2" Class="text-muted">No timeline data available</MudText>
+                                </div>
+                            }
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <!-- Model Usage -->
+            <MudItem xs="12" lg="4">
+                <MudCard Elevation="2">
+                    <MudCardHeader>
+                        <MudText Typo="Typo.h6">Model Usage</MudText>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        @if (analytics.ModelUsage?.Any() == true)
+                        {
+                            <MudChart ChartType="ChartType.Donut"
+                                    ChartSeries="@modelChartSeries"
+                                    XAxisLabels="@modelChartLabels"
+                                    Width="100%"
+                                    Height="300px"
+                                    ChartOptions="@chartOptions" />
+                        }
+                        else
+                        {
+                            <div class="text-center py-4">
+                                <MudText Typo="Typo.body2" Class="text-muted">No model usage data available</MudText>
+                            </div>
+                        }
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Statistics Tables -->
+        <MudGrid Spacing="3">
+            <!-- Top Conversations by Messages -->
+            <MudItem xs="12" lg="6">
+                <MudCard Elevation="2">
+                    <MudCardHeader>
+                        <MudText Typo="Typo.h6">Most Active Conversations</MudText>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        @if (analytics.TopConversationsByMessages?.Any() == true)
+                        {
+                            <MudTable Items="@analytics.TopConversationsByMessages" Hover="true" Dense="true">
+                                <HeaderContent>
+                                    <MudTh>Title</MudTh>
+                                    <MudTh Style="text-align: right">Messages</MudTh>
+                                    <MudTh Style="text-align: right">Tokens</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    <MudTd DataLabel="Title">
+                                        <MudText Typo="Typo.body2" Class="text-truncate" Style="max-width: 200px;">
+                                            @context.Title
+                                        </MudText>
+                                    </MudTd>
+                                    <MudTd DataLabel="Messages" Style="text-align: right">@context.MessageCount</MudTd>
+                                    <MudTd DataLabel="Tokens" Style="text-align: right">@context.TokenCount.ToString("N0")</MudTd>
+                                </RowTemplate>
+                            </MudTable>
+                        }
+                        else
+                        {
+                            <div class="text-center py-4">
+                                <MudText Typo="Typo.body2" Class="text-muted">No conversation data available</MudText>
+                            </div>
+                        }
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <!-- File Type Distribution -->
+            <MudItem xs="12" lg="6">
+                <MudCard Elevation="2">
+                    <MudCardHeader>
+                        <MudText Typo="Typo.h6">File Type Distribution</MudText>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        @if (analytics.FileTypeDistribution?.Any() == true)
+                        {
+                            <MudTable Items="@analytics.FileTypeDistribution" Hover="true" Dense="true">
+                                <HeaderContent>
+                                    <MudTh>File Type</MudTh>
+                                    <MudTh Style="text-align: right">Count</MudTh>
+                                    <MudTh Style="text-align: right">Total Size</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    <MudTd DataLabel="Type">@context.FileType</MudTd>
+                                    <MudTd DataLabel="Count" Style="text-align: right">@context.Count</MudTd>
+                                    <MudTd DataLabel="Size" Style="text-align: right">@FormatFileSize(context.TotalSize)</MudTd>
+                                </RowTemplate>
+                            </MudTable>
+                        }
+                        else
+                        {
+                            <div class="text-center py-4">
+                                <MudText Typo="Typo.body2" Class="text-muted">No file data available</MudText>
+                            </div>
+                        }
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Recent Activity -->
+        <MudCard Elevation="2" Class="mt-6">
+            <MudCardHeader>
+                <MudText Typo="Typo.h6">Recent Activity</MudText>
+            </MudCardHeader>
+            <MudCardContent>
+                @if (analytics.RecentActivity?.Any() == true)
+                {
+                    <MudTimeline TimelinePosition="TimelinePosition.Start">
+                        @foreach (var activity in analytics.RecentActivity.Take(10))
+                        {
+                            <MudTimelineItem Color="GetActivityColor(activity.Type)" Icon="@GetActivityIcon(activity.Type)">
+                                <div>
+                                    <MudText Typo="Typo.body1">@activity.Description</MudText>
+                                    <MudText Typo="Typo.caption" Class="text-muted">@activity.Timestamp.ToString("MMM dd, yyyy HH:mm")</MudText>
+                                </div>
+                            </MudTimelineItem>
+                        }
+                    </MudTimeline>
+                }
+                else
+                {
+                    <div class="text-center py-4">
+                        <MudText Typo="Typo.body2" Class="text-muted">No recent activity</MudText>
+                    </div>
+                }
+            </MudCardContent>
+        </MudCard>
+    }
+</MudContainer>
+
+@code {
+    private AnalyticsData? analytics;
+    private bool isLoading = true;
+
+    private List<ChartSeries> conversationChartSeries = new();
+    private string[] conversationChartLabels = Array.Empty<string>();
+    private List<ChartSeries> modelChartSeries = new();
+    private string[] modelChartLabels = Array.Empty<string>();
+
+    private ChartOptions chartOptions = new()
+    {
+        YAxisTicks = 1,
+        InterpolationOption = InterpolationOption.NaturalSpline
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAnalyticsData();
+    }
+
+    private async Task LoadAnalyticsData()
+    {
+        try
+        {
+            isLoading = true;
+            StateHasChanged();
+
+            analytics = await AnalyticsService.GetAnalyticsDataAsync();
+            PrepareChartData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load analytics: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task RefreshData()
+    {
+        await LoadAnalyticsData();
+        Snackbar.Add("Analytics data refreshed", Severity.Success);
+    }
+
+    private void PrepareChartData()
+    {
+        if (analytics == null) return;
+
+        // Prepare conversation timeline chart
+        if (analytics.ConversationsTimeline?.Any() == true)
+        {
+            conversationChartLabels = analytics.ConversationsTimeline
+                .Select(x => x.Date.ToString("MMM dd"))
+                .ToArray();
+
+            conversationChartSeries = new List<ChartSeries>
+            {
+                new()
+                {
+                    Name = "Conversations",
+                    Data = analytics.ConversationsTimeline.Select(x => (double)x.Count).ToArray()
+                }
+            };
+        }
+
+        // Prepare model usage chart
+        if (analytics.ModelUsage?.Any() == true)
+        {
+            modelChartLabels = analytics.ModelUsage.Select(x => x.Model).ToArray();
+            modelChartSeries = new List<ChartSeries>
+            {
+                new()
+                {
+                    Name = "Usage Count",
+                    Data = analytics.ModelUsage.Select(x => (double)x.Count).ToArray()
+                }
+            };
+        }
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        string[] suffixes = { "B", "KB", "MB", "GB" };
+        int suffixIndex = 0;
+        double size = bytes;
+
+        while (size >= 1024 && suffixIndex < suffixes.Length - 1)
+        {
+            size /= 1024;
+            suffixIndex++;
+        }
+
+        return $"{size:F1} {suffixes[suffixIndex]}";
+    }
+
+    private static Color GetActivityColor(string activityType) => activityType.ToLowerInvariant() switch
+    {
+        "conversation_created" => Color.Primary,
+        "message_sent" => Color.Secondary,
+        "file_uploaded" => Color.Warning,
+        "conversation_archived" => Color.Info,
+        "conversation_favorited" => Color.Success,
+        _ => Color.Default
+    };
+
+    private static string GetActivityIcon(string activityType) => activityType.ToLowerInvariant() switch
+    {
+        "conversation_created" => Icons.Material.Filled.Add,
+        "message_sent" => Icons.Material.Filled.Send,
+        "file_uploaded" => Icons.Material.Filled.Upload,
+        "conversation_archived" => Icons.Material.Filled.Archive,
+        "conversation_favorited" => Icons.Material.Filled.Favorite,
+        _ => Icons.Material.Filled.Circle
+    };
+}

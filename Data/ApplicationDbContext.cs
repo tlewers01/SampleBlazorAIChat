@@ -29,6 +29,16 @@ public class ApplicationDbContext : DbContext
                 .IsRequired();
             entity.Property(e => e.UpdatedAt)
                 .IsRequired();
+            entity.Property(e => e.ModelUsed)
+                .HasMaxLength(100);
+            entity.Property(e => e.SystemPrompt)
+                .HasMaxLength(2000);
+            entity.Property(e => e.IsFavorite)
+                .IsRequired()
+                .HasDefaultValue(false);
+            entity.Property(e => e.IsArchived)
+                .IsRequired()
+                .HasDefaultValue(false);
 
             // Configure relationship with Messages
             entity.HasMany(c => c.Messages)

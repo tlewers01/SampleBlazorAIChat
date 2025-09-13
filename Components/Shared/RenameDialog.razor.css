@@ -1,0 +1,12 @@
+::deep .mud-dialog-content {
+    min-width: 300px;
+}
+
+::deep .mud-text-field {
+    margin-bottom: 1rem;
+}
+
+::deep .mud-dialog-actions {
+    padding-top: 1rem;
+    gap: 0.5rem;
+}

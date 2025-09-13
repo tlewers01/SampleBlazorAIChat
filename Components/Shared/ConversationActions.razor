@@ -1,0 +1,344 @@
+@using SampleBlazorAIChat.Services.Interfaces
+@using MudBlazor
+@inject IConversationManagementService ManagementService
+@inject IConversationExportService ExportService
+@inject IDialogService DialogService
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+
+<div class="conversation-actions">
+    @if (ShowAsDropdown)
+    {
+        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Dense="true">
+            @if (ShowOpen)
+            {
+                <MudMenuItem Icon="@Icons.Material.Filled.OpenInNew" OnClick="() => OnOpen.InvokeAsync(Conversation.Id)">
+                    Open
+                </MudMenuItem>
+            }
+
+            @if (ShowFavorite)
+            {
+                <MudMenuItem Icon="@(Conversation.IsFavorite ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)"
+                           OnClick="ToggleFavorite">
+                    @(Conversation.IsFavorite ? "Remove from Favorites" : "Add to Favorites")
+                </MudMenuItem>
+            }
+
+            @if (ShowArchive)
+            {
+                <MudMenuItem Icon="@(Conversation.IsArchived ? Icons.Material.Filled.Unarchive : Icons.Material.Filled.Archive)"
+                           OnClick="ToggleArchive">
+                    @(Conversation.IsArchived ? "Unarchive" : "Archive")
+                </MudMenuItem>
+            }
+
+            @if (ShowExport)
+            {
+                <MudMenuItem Icon="@Icons.Material.Filled.Download" OnClick="ShowExportDialog">
+                    Export
+                </MudMenuItem>
+            }
+
+            @if (ShowDuplicate)
+            {
+                <MudMenuItem Icon="@Icons.Material.Filled.ContentCopy" OnClick="DuplicateConversation">
+                    Duplicate
+                </MudMenuItem>
+            }
+
+            @if (ShowRename)
+            {
+                <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="ShowRenameDialog">
+                    Rename
+                </MudMenuItem>
+            }
+
+            @if (ShowDelete)
+            {
+                <MudDivider />
+                <MudMenuItem Icon="@Icons.Material.Filled.Delete" OnClick="ShowDeleteDialog" Class="delete-action">
+                    Delete
+                </MudMenuItem>
+            }
+        </MudMenu>
+    }
+    else
+    {
+        <div class="action-buttons">
+            @if (ShowOpen)
+            {
+                <MudTooltip Text="Open Conversation">
+                    <MudIconButton Icon="@Icons.Material.Filled.OpenInNew"
+                                   Size="Size.Small"
+                                   OnClick="() => OnOpen.InvokeAsync(Conversation.Id)" />
+                </MudTooltip>
+            }
+
+            @if (ShowFavorite)
+            {
+                <MudTooltip Text="@(Conversation.IsFavorite ? "Remove from Favorites" : "Add to Favorites")">
+                    <MudIconButton Icon="@(Conversation.IsFavorite ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)"
+                                   Size="Size.Small"
+                                   Color="@(Conversation.IsFavorite ? Color.Warning : Color.Default)"
+                                   OnClick="ToggleFavorite" />
+                </MudTooltip>
+            }
+
+            @if (ShowArchive)
+            {
+                <MudTooltip Text="@(Conversation.IsArchived ? "Unarchive" : "Archive")">
+                    <MudIconButton Icon="@(Conversation.IsArchived ? Icons.Material.Filled.Unarchive : Icons.Material.Filled.Archive)"
+                                   Size="Size.Small"
+                                   OnClick="ToggleArchive" />
+                </MudTooltip>
+            }
+
+            @if (ShowExport)
+            {
+                <MudTooltip Text="Export Conversation">
+                    <MudIconButton Icon="@Icons.Material.Filled.Download"
+                                   Size="Size.Small"
+                                   OnClick="ShowExportDialog" />
+                </MudTooltip>
+            }
+
+            @if (ShowDuplicate)
+            {
+                <MudTooltip Text="Duplicate Conversation">
+                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                                   Size="Size.Small"
+                                   OnClick="DuplicateConversation" />
+                </MudTooltip>
+            }
+
+            @if (ShowRename)
+            {
+                <MudTooltip Text="Rename Conversation">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                   Size="Size.Small"
+                                   OnClick="ShowRenameDialog" />
+                </MudTooltip>
+            }
+
+            @if (ShowDelete)
+            {
+                <MudTooltip Text="Delete Conversation">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Size="Size.Small"
+                                   Color="Color.Error"
+                                   OnClick="ShowDeleteDialog" />
+                </MudTooltip>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public required Models.Conversation Conversation { get; set; }
+    [Parameter] public bool ShowAsDropdown { get; set; } = true;
+    [Parameter] public bool ShowOpen { get; set; } = true;
+    [Parameter] public bool ShowFavorite { get; set; } = true;
+    [Parameter] public bool ShowArchive { get; set; } = true;
+    [Parameter] public bool ShowExport { get; set; } = true;
+    [Parameter] public bool ShowDuplicate { get; set; } = false;
+    [Parameter] public bool ShowRename { get; set; } = false;
+    [Parameter] public bool ShowDelete { get; set; } = false;
+
+    [Parameter] public EventCallback<int> OnOpen { get; set; }
+    [Parameter] public EventCallback OnConversationUpdated { get; set; }
+
+    private async Task ToggleFavorite()
+    {
+        try
+        {
+            var success = await ManagementService.ToggleFavoriteAsync(Conversation.Id);
+            if (success)
+            {
+                Conversation.IsFavorite = !Conversation.IsFavorite;
+                await OnConversationUpdated.InvokeAsync();
+                Snackbar.Add(Conversation.IsFavorite ? "Added to favorites" : "Removed from favorites", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("Failed to update favorite status", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating favorite status: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ToggleArchive()
+    {
+        try
+        {
+            bool success;
+            if (Conversation.IsArchived)
+            {
+                success = await ManagementService.UnarchiveConversationAsync(Conversation.Id);
+            }
+            else
+            {
+                success = await ManagementService.ArchiveConversationAsync(Conversation.Id);
+            }
+
+            if (success)
+            {
+                Conversation.IsArchived = !Conversation.IsArchived;
+                await OnConversationUpdated.InvokeAsync();
+                Snackbar.Add(Conversation.IsArchived ? "Conversation archived" : "Conversation unarchived", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("Failed to update archive status", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating archive status: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ShowExportDialog()
+    {
+        try
+        {
+            var parameters = new DialogParameters();
+            parameters.Add("ConversationId", Conversation.Id);
+
+            var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+            var dialog = await DialogService.ShowAsync<Components.Search.ExportDialog>("Export Conversation", parameters, options);
+            var result = await dialog.Result;
+
+            if (!result.Canceled && result.Data is ExportFormat format)
+            {
+                await DownloadExport(format);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DownloadExport(ExportFormat format)
+    {
+        try
+        {
+            byte[] exportData = format switch
+            {
+                ExportFormat.Json => await ExportService.ExportConversationAsJsonAsync(Conversation.Id),
+                ExportFormat.Text => await ExportService.ExportConversationAsTextAsync(Conversation.Id),
+                ExportFormat.Markdown => await ExportService.ExportConversationAsMarkdownAsync(Conversation.Id),
+                _ => throw new ArgumentException($"Unsupported export format: {format}")
+            };
+
+            var fileName = await ExportService.GetExportFileName(Conversation.Id, format);
+            await JSRuntime.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(exportData));
+
+            Snackbar.Add("Conversation exported successfully", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DuplicateConversation()
+    {
+        try
+        {
+            var success = await ManagementService.DuplicateConversationAsync(Conversation.Id);
+            if (success)
+            {
+                await OnConversationUpdated.InvokeAsync();
+                Snackbar.Add("Conversation duplicated successfully", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("Failed to duplicate conversation", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error duplicating conversation: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ShowRenameDialog()
+    {
+        var parameters = new DialogParameters();
+        parameters.Add("CurrentTitle", Conversation.Title);
+
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<RenameDialog>("Rename Conversation", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data is string newTitle && !string.IsNullOrWhiteSpace(newTitle))
+        {
+            await RenameConversation(newTitle);
+        }
+    }
+
+    private async Task RenameConversation(string newTitle)
+    {
+        try
+        {
+            var success = await ManagementService.UpdateConversationTitleAsync(Conversation.Id, newTitle);
+            if (success)
+            {
+                Conversation.Title = newTitle;
+                await OnConversationUpdated.InvokeAsync();
+                Snackbar.Add("Conversation renamed successfully", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("Failed to rename conversation", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error renaming conversation: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ShowDeleteDialog()
+    {
+        var parameters = new DialogParameters();
+        parameters.Add("ContentText", $"Are you sure you want to delete the conversation '{Conversation.Title}'? This action cannot be undone.");
+        parameters.Add("ButtonText", "Delete");
+        parameters.Add("Color", Color.Error);
+
+        var options = new DialogOptions { CloseOnEscapeKey = true };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>("Delete Conversation", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data is true)
+        {
+            await DeleteConversation();
+        }
+    }
+
+    private async Task DeleteConversation()
+    {
+        try
+        {
+            var success = await ManagementService.DeleteConversationAsync(Conversation.Id);
+            if (success)
+            {
+                await OnConversationUpdated.InvokeAsync();
+                Snackbar.Add("Conversation deleted successfully", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add("Failed to delete conversation", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error deleting conversation: {ex.Message}", Severity.Error);
+        }
+    }
+}
