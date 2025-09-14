@@ -57,6 +57,9 @@ try
     builder.Services.AddScoped<IConversationExportService, ConversationExportService>();
     builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
 
+    // Register user preference service
+    builder.Services.AddScoped<IUserPreferenceService, UserPreferenceService>();
+
     // Add Markdig services for markdown rendering
     builder.Services.AddSingleton<MarkdownPipeline>(provider =>
     {

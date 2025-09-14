@@ -22,14 +22,45 @@ public partial class Chat
     private List<Message> messages = new();
     private bool isLoading = false;
 
-    // AI Configuration
+    // AI Configuration - will be loaded from user settings
     private string selectedProvider = AIProviders.OpenAI;
     private string selectedModel = "gpt-3.5-turbo";
 
     protected override async Task OnInitializedAsync()
     {
-        // Initialize with default settings
-        await Task.CompletedTask;
+        await LoadUserSettings();
+    }
+
+    private async Task LoadUserSettings()
+    {
+        try
+        {
+            var userSettings = await UserPreferenceService.GetUserSettingsAsync();
+
+            // Set provider and model from user settings, with fallbacks to current defaults
+            selectedProvider = !string.IsNullOrEmpty(userSettings.DefaultAIProvider)
+                ? userSettings.DefaultAIProvider
+                : AIProviders.OpenAI;
+
+            selectedModel = !string.IsNullOrEmpty(userSettings.DefaultModel)
+                ? userSettings.DefaultModel
+                : "gpt-3.5-turbo";
+
+            // Validate that the selected model is available for the selected provider
+            var availableModels = GetAvailableModels();
+            if (availableModels.Count > 0 && !availableModels.Contains(selectedModel))
+            {
+                // If the saved model isn't available for the provider, use the first available model
+                selectedModel = availableModels.First();
+            }
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load user settings: {ex.Message}", Severity.Warning);
+            // Keep the hardcoded defaults if loading fails
+        }
     }
 
     private async Task SendMessage(string message)

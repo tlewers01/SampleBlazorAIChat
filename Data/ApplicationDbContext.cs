@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SampleBlazorAIChat.Models;
+using SampleBlazorAIChat.Data.Entities;
 
 namespace SampleBlazorAIChat.Data;
 
@@ -13,6 +14,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Message> Messages { get; set; }
     public DbSet<ConversationFile> Files { get; set; }
     public DbSet<AppConfiguration> Configurations { get; set; }
+    public DbSet<UserPreference> UserPreferences { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -111,6 +113,30 @@ public class ApplicationDbContext : DbContext
                 .IsRequired();
             entity.Property(e => e.IsEncrypted)
                 .IsRequired();
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+            entity.Property(e => e.UpdatedAt)
+                .IsRequired();
+
+            // Create unique index on Key
+            entity.HasIndex(e => e.Key).IsUnique();
+        });
+
+        // UserPreference entity configuration
+        modelBuilder.Entity<UserPreference>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Key)
+                .IsRequired()
+                .HasMaxLength(100);
+            entity.Property(e => e.Value)
+                .IsRequired()
+                .HasMaxLength(1000);
+            entity.Property(e => e.Category)
+                .HasMaxLength(50);
+            entity.Property(e => e.IsEncrypted)
+                .IsRequired()
+                .HasDefaultValue(false);
             entity.Property(e => e.CreatedAt)
                 .IsRequired();
             entity.Property(e => e.UpdatedAt)

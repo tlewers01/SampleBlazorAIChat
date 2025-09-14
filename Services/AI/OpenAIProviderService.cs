@@ -8,17 +8,17 @@ namespace SampleBlazorAIChat.Services.AI;
 
 public class OpenAIProviderService : IAIProviderService
 {
-    private readonly IConfigurationService _configService;
+    private readonly IUserPreferenceService _userPreferenceService;
     private readonly ILogger<OpenAIProviderService> _logger;
     private ChatClient? _chatClient;
 
     public string ProviderName => AIProviders.OpenAI;
 
     public OpenAIProviderService(
-        IConfigurationService configService,
+        IUserPreferenceService userPreferenceService,
         ILogger<OpenAIProviderService> logger)
     {
-        _configService = configService;
+        _userPreferenceService = userPreferenceService;
         _logger = logger;
     }
 
@@ -97,11 +97,11 @@ public class OpenAIProviderService : IAIProviderService
     private async Task<ChatClient?> GetChatClientAsync(string model)
     {
         // Create new client for each request with specified model
-        var apiKey = await _configService.GetEncryptedValueAsync(ConfigurationKeys.OpenAIApiKey);
-        if (string.IsNullOrEmpty(apiKey))
+        var aiProviderSettings = await _userPreferenceService.GetAIProviderSettingsAsync();
+        if (string.IsNullOrEmpty(aiProviderSettings.OpenAIApiKey))
             return null;
 
-        return new ChatClient(model, new ApiKeyCredential(apiKey));
+        return new ChatClient(model, new ApiKeyCredential(aiProviderSettings.OpenAIApiKey));
     }
 
     private List<ChatMessage> ConvertToChatMessages(List<Message> messages, AIParameters parameters)

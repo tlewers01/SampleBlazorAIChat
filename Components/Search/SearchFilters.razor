@@ -2,7 +2,14 @@
 @using MudBlazor
 
 <MudExpansionPanels Elevation="2">
-    <MudExpansionPanel Header="Advanced Search Filters" Icon="@Icons.Material.Filled.FilterList">
+    <MudExpansionPanel>
+        <TitleContent>
+            <div style="display: flex; align-items: center;">
+                <MudIcon Icon="@Icons.Material.Filled.FilterList" class="mr-3" />
+                <span>Advanced Search Filters</span>
+            </div>
+        </TitleContent>
+        <ChildContent>
         <div class="search-filters">
             <MudGrid>
                 <!-- Text Search -->
@@ -90,6 +97,7 @@
                 </MudItem>
             </MudGrid>
         </div>
+        </ChildContent>
     </MudExpansionPanel>
 </MudExpansionPanels>
 

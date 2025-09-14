@@ -48,7 +48,7 @@
                                     <MudIconButton Icon="@Icons.Material.Filled.OpenInNew"
                                                  Size="Size.Small"
                                                  OnClick="@(() => OnConversationSelected.InvokeAsync(item.Conversation.Id))"
-                                                 Title="Open Conversation" />
+                                                 title="Open Conversation" />
                                     <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small">
                                         <MudMenuItem OnClick="@(() => OnToggleFavorite.InvokeAsync(item.Conversation.Id))">
                                             @if (item.Conversation.IsFavorite)

@@ -1,0 +1,53 @@
+.settings-page {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+
+.text-muted {
+    color: var(--mud-palette-text-secondary) !important;
+}
+
+.settings-tabs {
+    margin-bottom: 2rem;
+}
+
+.settings-card {
+    margin-bottom: 1.5rem;
+}
+
+.api-key-section {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.api-key-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.settings-action-buttons {
+    border-top: 1px solid var(--mud-palette-lines-default);
+    padding-top: 1rem;
+    margin-top: 2rem;
+}
+
+.danger-zone {
+    border: 1px solid var(--mud-palette-error);
+    border-radius: var(--mud-default-borderradius);
+    padding: 1rem;
+    background-color: var(--mud-palette-error-lighten);
+}
+
+.preference-item {
+    margin-bottom: 1rem;
+}
+
+.preference-description {
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+}

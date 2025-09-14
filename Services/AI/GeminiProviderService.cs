@@ -1,5 +1,7 @@
 using DotnetGeminiSDK.Client;
 using DotnetGeminiSDK.Config;
+using DotnetGeminiSDK.Exceptions;
+using DotnetGeminiSDK.Model.Request;
 using SampleBlazorAIChat.Models;
 using SampleBlazorAIChat.Models.Configuration;
 using SampleBlazorAIChat.Services.Interfaces;
@@ -8,16 +10,16 @@ namespace SampleBlazorAIChat.Services.AI;
 
 public class GeminiProviderService : IAIProviderService
 {
-    private readonly IConfigurationService _configService;
+    private readonly IUserPreferenceService _userPreferenceService;
     private readonly ILogger<GeminiProviderService> _logger;
 
     public string ProviderName => AIProviders.Gemini;
 
     public GeminiProviderService(
-        IConfigurationService configService,
+        IUserPreferenceService userPreferenceService,
         ILogger<GeminiProviderService> logger)
     {
-        _configService = configService;
+        _userPreferenceService = userPreferenceService;
         _logger = logger;
     }
 
@@ -49,22 +51,143 @@ public class GeminiProviderService : IAIProviderService
 
     public async Task<bool> ValidateApiKeyAsync(string apiKey)
     {
+        _logger.LogInformation("Starting Gemini API key validation");
+
         try
         {
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                _logger.LogWarning("Gemini API key validation failed: Key is null or whitespace");
+                return false;
+            }
+
+            // Log key format for debugging (safe logging - only length and first/last chars)
+            var safeKeyDisplay = apiKey.Length > 8
+                ? $"{apiKey[..4]}...{apiKey[^4..]} (length: {apiKey.Length})"
+                : $"**** (length: {apiKey.Length})";
+            _logger.LogInformation("Validating Gemini API key format: {SafeKey}", safeKeyDisplay);
+
+            _logger.LogInformation("Creating GoogleGeminiConfig for validation");
             var config = new GoogleGeminiConfig
             {
                 ApiKey = apiKey
             };
+
+            _logger.LogInformation("Creating GeminiClient for validation");
             var client = new GeminiClient(config);
 
-            // Test with minimal request
-            var response = await client.TextPrompt("Test");
-            var responseText = response?.Candidates?[0]?.Content?.Parts?[0]?.Text;
-            return !string.IsNullOrEmpty(responseText);
+            // Note: SDK uses default model (likely gemini-pro) for TextPrompt validation
+            // Rate limits may vary by model - consider using gemini-2.5-pro in production
+            _logger.LogInformation("Sending test prompt to Gemini API (using SDK default model)");
+            var response = await client.TextPrompt("Test", new GenerationConfig
+            {
+                Temperature = 0.1f,
+                MaxOutputTokens = 10
+            });
+
+            _logger.LogInformation("Received response from Gemini API, analyzing response structure");
+
+            if (response == null)
+            {
+                _logger.LogWarning("Gemini API validation failed: Response is null");
+                return false;
+            }
+
+            _logger.LogInformation("Response received. Candidates count: {CandidatesCount}",
+                response.Candidates?.Count ?? 0);
+
+            if (response.Candidates == null || response.Candidates.Count == 0)
+            {
+                _logger.LogWarning("Gemini API validation failed: No candidates in response");
+                return false;
+            }
+
+            var firstCandidate = response.Candidates[0];
+            if (firstCandidate?.Content == null)
+            {
+                _logger.LogWarning("Gemini API validation failed: First candidate content is null");
+                return false;
+            }
+
+            _logger.LogInformation("First candidate content parts count: {PartsCount}",
+                firstCandidate.Content.Parts?.Count ?? 0);
+
+            if (firstCandidate.Content.Parts == null || firstCandidate.Content.Parts.Count == 0)
+            {
+                _logger.LogWarning("Gemini API validation failed: No parts in first candidate content");
+                return false;
+            }
+
+            var responseText = firstCandidate.Content.Parts[0]?.Text;
+            var isValid = !string.IsNullOrEmpty(responseText);
+
+            if (isValid)
+            {
+                _logger.LogInformation("Gemini API key validation successful. Response text length: {Length}",
+                    responseText?.Length ?? 0);
+            }
+            else
+            {
+                _logger.LogWarning("Gemini API key validation failed: Response text is null or empty");
+            }
+
+            return isValid;
+        }
+        catch (GeminiModelNotFoundException modelEx)
+        {
+            _logger.LogError(modelEx, "Gemini API key validation failed: Model not found - {ModelName}",
+                modelEx.ModelName ?? "Unknown model");
+            return false;
+        }
+        catch (GeminiRateLimitException rateLimitEx)
+        {
+            _logger.LogError(rateLimitEx, "Gemini API key validation failed: Rate limit exceeded. Retry after: {RetryAfter}",
+                rateLimitEx.RetryAfter);
+            return false;
+        }
+        catch (GeminiSafetyException safetyEx)
+        {
+            _logger.LogError(safetyEx, "Gemini API key validation failed: Content blocked. Reasons: {BlockedReasons}",
+                safetyEx.BlockedReasons != null ? string.Join(", ", safetyEx.BlockedReasons) : "Unknown");
+            return false;
+        }
+        catch (GeminiException geminiEx)
+        {
+            _logger.LogError(geminiEx, "Gemini API key validation failed with Gemini-specific error: {Message}", geminiEx.Message);
+
+            // Log any additional data from the exception
+            if (geminiEx.Data?.Count > 0)
+            {
+                foreach (var item in geminiEx.Data.Keys)
+                {
+                    _logger.LogInformation("Gemini exception data - {Key}: {Value}", item, geminiEx.Data[item]);
+                }
+            }
+
+            // Log inner exception if present
+            if (geminiEx.InnerException != null)
+            {
+                _logger.LogError(geminiEx.InnerException, "Gemini exception inner error: {InnerMessage}", geminiEx.InnerException.Message);
+            }
+
+            return false;
+        }
+        catch (HttpRequestException httpEx)
+        {
+            _logger.LogError(httpEx, "Gemini API key validation failed with HTTP error: {Message} (Status: {StatusCode})",
+                httpEx.Message, httpEx.Data.Contains("StatusCode") ? httpEx.Data["StatusCode"] : "Unknown");
+            return false;
+        }
+        catch (TaskCanceledException timeoutEx)
+        {
+            _logger.LogError(timeoutEx, "Gemini API key validation failed due to timeout: {Message}",
+                timeoutEx.Message);
+            return false;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Gemini API key validation failed");
+            _logger.LogError(ex, "Gemini API key validation failed with unexpected error: {ExceptionType} - {Message}",
+                ex.GetType().Name, ex.Message);
             return false;
         }
     }
@@ -83,13 +206,13 @@ public class GeminiProviderService : IAIProviderService
 
     private async Task<GeminiClient?> GetGeminiClientAsync()
     {
-        var apiKey = await _configService.GetEncryptedValueAsync(ConfigurationKeys.GeminiApiKey);
-        if (string.IsNullOrEmpty(apiKey))
+        var aiProviderSettings = await _userPreferenceService.GetAIProviderSettingsAsync();
+        if (string.IsNullOrEmpty(aiProviderSettings.GeminiApiKey))
             return null;
 
         var config = new GoogleGeminiConfig
         {
-            ApiKey = apiKey
+            ApiKey = aiProviderSettings.GeminiApiKey
         };
         return new GeminiClient(config);
     }

@@ -16,18 +16,9 @@ public static class AIProviders
         },
         [Gemini] = new List<string>
         {
+            "gemini-2.5-pro",
             "gemini-pro",
             "gemini-pro-vision"
         }
     };
-}
-
-public static class ConfigurationKeys
-{
-    public const string OpenAIApiKey = "OpenAI_ApiKey";
-    public const string GeminiApiKey = "Gemini_ApiKey";
-    public const string DefaultModel = "DefaultModel";
-    public const string DefaultProvider = "DefaultProvider";
-    public const string DefaultTemperature = "DefaultTemperature";
-    public const string DefaultMaxTokens = "DefaultMaxTokens";
 }
